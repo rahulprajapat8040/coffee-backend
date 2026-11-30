@@ -5,9 +5,11 @@ import { FirebaseProvider } from './firebase/firebase.provider.js';
 import { FirebaseService } from './firebase/firebase.service.js';
 import { NotificationProcessor } from './notification.processor.js';
 import { NotificationService } from './notification.service.js';
+import { NotificationController } from './notification.controller.js';
 
 @Module({
   imports: [BullModule.registerQueue({ name: NOTIFICATION_QUEUE })],
+  controllers: [NotificationController],
   providers: [
     FirebaseProvider,
     FirebaseService,

@@ -18,7 +18,7 @@ export class Notification extends Model<Notification, Partial<Notification>> {
 
   @AllowNull
   @Column(DataType.JSONB)
-  declare data: Record<string, string> | null;
+  declare data: object | null;
 
   @Column({
     type: DataType.BOOLEAN,

@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import { NotificationType } from '../../../lib/utils/enums/enum.js';
 
 export class NotificationDTO {
   @ApiProperty({ example: 'Your order is confirmed' })
@@ -20,4 +21,18 @@ export class NotificationDTO {
   data: object;
 }
 
-export class SendToUser {}
+export class NotificationSendToUserDTO extends NotificationDTO {
+  @ApiProperty({ example: 'user-id-uuid', description: 'user id' })
+  @IsNotEmpty()
+  @IsUUID('4')
+  userId: string;
+
+  @ApiProperty({
+    example: NotificationType.ORDER_CREATED,
+    description: 'Notification type',
+    enum: NotificationType,
+  })
+  @IsNotEmpty()
+  @IsEnum(NotificationType)
+  notificationType: NotificationType;
+}

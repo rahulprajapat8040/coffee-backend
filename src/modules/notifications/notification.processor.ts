@@ -14,7 +14,7 @@ export class NotificationProcessor extends WorkerHost {
   async process(job: Job) {
     switch (job.name) {
       case NOTIFICATION_JOB_NAMES.SEND_TO_USER:
-        this.firebaseService.sendToUser(job.data.userId, job.data.notification);
+        this.firebaseService.sendToUser(job.data.userId, job.data);
         this.logger.log('Sending to user');
         break;
     }
