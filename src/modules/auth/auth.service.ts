@@ -9,7 +9,7 @@ import {
 import { InjectModel } from '@nestjs/sequelize';
 import { User } from '../database/models/user.model.js';
 import { DeviceInfo } from '../database/models/device-info.model.js';
-import { LoginDTO, OTPReqDTO, SignupDTO } from './dto/auth.dto.js';
+import { LoginDTO, OTPReqDTO, SaveDeviceTokenDTO, SignupDTO } from './dto/auth.dto.js';
 import { OTPService } from './otp.service.js';
 import { responseSender } from '../../lib/utils/helper/function.helper.js';
 import { RESPONSE_MESSAGE } from '../../lib/utils/constant/response-message.constant.js';
@@ -117,6 +117,19 @@ export class AuthService {
     );
   }
 
+  async saveFcmToken(user: IAuthUser,dto: SaveDeviceTokenDTO) {
+    const res = await this.deviceModel.update(
+      { deviceToken: dto.token },
+      { where: { userId: user.id, deviceId: user.deviceId } },
+    );
+    return responseSender(
+      RESPONSE_MESSAGE.DATA_UPDATED,
+      HttpStatus.OK,
+      true,
+      res,
+    );
+  }
+
   private async upsertDeviceInfo(
     transaction: Transaction,
     deviceId: string,
@@ -156,7 +169,10 @@ export class AuthService {
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
-      if (!device || !(await argon.verify(device.refreshHash, user.refreshToken))) {
+      if (
+        !device ||
+        !(await argon.verify(device.refreshHash, user.refreshToken))
+      ) {
         throw new UnauthorizedException('Refresh token is invalid or expired');
       }
 

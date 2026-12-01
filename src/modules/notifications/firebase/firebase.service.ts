@@ -36,7 +36,7 @@ export class FirebaseService {
 
     this.logger.log(`Total devices found ${validDevices.length}`);
 
-    const chunks = this.chunk(devices, 500);
+    const chunks = this.chunk(validDevices, 500);
 
     let totalSuccess = 0;
     let totalFailure = 0;
@@ -75,7 +75,8 @@ export class FirebaseService {
 
           if (
             errorCode === 'messaging/invalid-registration-token' ||
-            errorCode === 'messaging/registration-token-not-registered'
+            errorCode === 'messaging/registration-token-not-registered' ||
+            errorCode === 'messaging/invalid-argument'
           ) {
             invalidDeviceIds.push(device.id);
           }

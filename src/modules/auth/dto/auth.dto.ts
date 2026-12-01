@@ -54,3 +54,10 @@ export class LoginDTO extends IntersectionType(DeviceDTO, OTPReqDTO) {
   @IsString()
   otp: string;
 }
+
+export class SaveDeviceTokenDTO {
+  @ApiProperty({ example: 'xyz=token', description: 'fcm token' })
+  @IsNotEmpty()
+  @IsString()
+  token: string;
+}
