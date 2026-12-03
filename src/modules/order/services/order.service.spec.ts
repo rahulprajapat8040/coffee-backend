@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OfferTargetType } from '../../../lib/utils/enums/enum.js';
-import {
-  getBestOfferForCoffee,
-  getOfferDiscountCents,
-} from './order.service.js';
+import { getBestOfferForCoffee, getOfferDiscountCents } from '../../../lib/utils/helper/function.helper.js';
 
 const makeOffer = (
   id: string,

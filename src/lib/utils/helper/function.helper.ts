@@ -1,4 +1,6 @@
+import { PricingOffer } from '../../interfaces/order.interface.js';
 import { CommonQueryDTO } from '../dto/common-query.dto.js';
+import { OfferTargetType } from '../enums/enum.js';
 
 export const otpGenerator = (size: number) => {
   const value = Math.pow(10, size - 1);
@@ -56,4 +58,36 @@ export function formatMessage(
 
     return String(value);
   });
+}
+
+export function getBestOfferForCoffee(
+  coffeeId: string,
+  categoryId: string,
+  offers: PricingOffer[],
+) {
+  return offers.reduce<PricingOffer | null>((best, offer) => {
+    const applies =
+      offer.targetType === OfferTargetType.ALL_PRODUCTS ||
+      (offer.targetType === OfferTargetType.SELECTED_COFFEES &&
+        offer.coffeeIds.includes(coffeeId)) ||
+      (offer.targetType === OfferTargetType.SELECTED_CATEGORIES &&
+        offer.categoryIds.includes(categoryId));
+    if (
+      !applies ||
+      (best &&
+        Number(best.discountPercentage) >= Number(offer.discountPercentage))
+    ) {
+      return best;
+    }
+    return offer;
+  }, null);
+}
+
+export function getOfferDiscountCents(
+  priceCents: number,
+  discountPercentage?: number | string,
+) {
+  if (discountPercentage === undefined) return 0;
+  const percentage = Math.min(100, Math.max(0, Number(discountPercentage)));
+  return Math.min(priceCents, Math.round((priceCents * percentage) / 100));
 }

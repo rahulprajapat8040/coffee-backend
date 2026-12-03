@@ -1,20 +1,21 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { FIREBASE_MESSAGING } from './firebase.provider.js';
 import { Messaging } from 'firebase-admin/messaging';
 import { InjectModel } from '@nestjs/sequelize';
 import { DeviceInfo, User } from '../../database/models/index.js';
+import { Role } from '../../../lib/utils/enums/enum.js';
 
 @Injectable()
 export class FirebaseService {
   private readonly logger = new Logger(FirebaseService.name);
   constructor(
     @Inject(FIREBASE_MESSAGING) private readonly messaing: Messaging,
-    @InjectModel(User) private readonly userModel: User,
+    @InjectModel(User) private readonly userModel: typeof User,
     @InjectModel(DeviceInfo)
     private readonly deviceInfoModel: typeof DeviceInfo,
   ) {}
 
-  async sendToUser(
+  async sendNotification(
     userId: string,
     notification: {
       title: string;

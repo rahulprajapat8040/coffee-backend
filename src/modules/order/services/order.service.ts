@@ -20,13 +20,16 @@ import {
 } from '../../database/models/index.js';
 import type { IAuthUser } from '../../../lib/interfaces/auth.interface.js';
 import {
+  formatMessage,
   generatePagination,
+  getBestOfferForCoffee,
+  getOfferDiscountCents,
   getPagination,
   responseSender,
 } from '../../../lib/utils/helper/function.helper.js';
 import { RESPONSE_MESSAGE } from '../../../lib/utils/constant/response-message.constant.js';
 import {
-  OfferTargetType,
+  NotificationType,
   OrderStatus,
   VariantStatus,
 } from '../../../lib/utils/enums/enum.js';
@@ -35,48 +38,12 @@ import {
   OrderQueryDTO,
   UpdateOrderStatusDTO,
 } from '../dto/order.dto.js';
-
-type PricingOffer = Pick<
-  Offer,
-  | 'id'
-  | 'title'
-  | 'targetType'
-  | 'coffeeIds'
-  | 'categoryIds'
-  | 'discountPercentage'
->;
-
-export function getBestOfferForCoffee(
-  coffeeId: string,
-  categoryId: string,
-  offers: PricingOffer[],
-) {
-  return offers.reduce<PricingOffer | null>((best, offer) => {
-    const applies =
-      offer.targetType === OfferTargetType.ALL_PRODUCTS ||
-      (offer.targetType === OfferTargetType.SELECTED_COFFEES &&
-        offer.coffeeIds.includes(coffeeId)) ||
-      (offer.targetType === OfferTargetType.SELECTED_CATEGORIES &&
-        offer.categoryIds.includes(categoryId));
-    if (
-      !applies ||
-      (best &&
-        Number(best.discountPercentage) >= Number(offer.discountPercentage))
-    ) {
-      return best;
-    }
-    return offer;
-  }, null);
-}
-
-export function getOfferDiscountCents(
-  priceCents: number,
-  discountPercentage?: number | string,
-) {
-  if (discountPercentage === undefined) return 0;
-  const percentage = Math.min(100, Math.max(0, Number(discountPercentage)));
-  return Math.min(priceCents, Math.round((priceCents * percentage) / 100));
-}
+import { NotificationService } from '../../notifications/notification.service.js';
+import {
+  NotificationSendToAdmin,
+  NotificationSendToUserDTO,
+} from '../../notifications/dto/notification.dto.js';
+import { NOTIFICATION_MESSAGES } from '../../../lib/utils/constant/messages.constant.js';
 
 @Injectable()
 export class OrderService {
@@ -91,11 +58,13 @@ export class OrderService {
     @InjectModel(Offer) private readonly offerModel: typeof Offer,
     @InjectModel(OrderStatusHistory)
     private readonly orderStatusModel: typeof OrderStatusHistory,
+    private readonly notificationService: NotificationService,
     private readonly sequelize: Sequelize,
   ) {}
 
   async createOrder(user: IAuthUser, dto: CreateOrderDTO) {
     const order = await this.sequelize.transaction(async (transaction) => {
+      // Check user address
       const address = await this.addressModel.findOne({
         where: { id: dto.addressId, userId: user.id },
         transaction,
@@ -104,16 +73,19 @@ export class OrderService {
         throw new NotFoundException('Delivery address not found');
       }
 
+      // Check user cart
       const cartItems = await this.cartModel.findAll({
         where: { userId: user.id },
         include: [Coffee, Variant],
         transaction,
         lock: { level: transaction.LOCK.UPDATE, of: Cart },
       });
+
       if (cartItems.length === 0) {
         throw new BadRequestException('Your cart is empty');
       }
 
+      // validate offer
       const now = new Date();
       const offers = await this.offerModel.findAll({
         where: {
@@ -143,6 +115,7 @@ export class OrderService {
           coffee.categoryId,
           offers,
         );
+
         const originalPriceCents = Math.round(Number(variant.price) * 100);
         const discountCents = getOfferDiscountCents(
           originalPriceCents,
@@ -212,19 +185,41 @@ export class OrderService {
         },
         { transaction },
       );
-      await createdOrder.reload({
-        include: [
-          { model: OrderItem, as: 'items' },
-          { model: OrderStatusHistory, as: 'statusHistory' },
-        ],
-        transaction,
-      });
       await this.cartModel.destroy({
         where: { userId: user.id },
         transaction,
       });
       return createdOrder;
     });
+
+    // Notification data
+    const notificationData: NotificationSendToUserDTO = {
+      userId: user.id,
+      title: NOTIFICATION_MESSAGES.ORDER_CREATED.title,
+      body: formatMessage(NOTIFICATION_MESSAGES.ORDER_CREATED.body, {
+        username: user.name,
+        orderNumber: order.id,
+      }),
+      notificationType: NotificationType.ORDER_CREATED,
+      data: {
+        orderId: order.id,
+      },
+    };
+
+    const adminNotificationData: NotificationSendToAdmin = {
+      title: NOTIFICATION_MESSAGES.NEW_ORDER.title,
+      body: formatMessage(NOTIFICATION_MESSAGES.NEW_ORDER.body, {
+        username: user.name,
+      }),
+      notificationType: NotificationType.ORDER_CREATED,
+      data: {
+        orderId: order.id,
+        userId: user.id,
+      },
+    };
+
+    await this.notificationService.sendToUser(notificationData);
+    await this.notificationService.sendToAdmin(adminNotificationData);
 
     return responseSender(
       RESPONSE_MESSAGE.DATA_CREATED,
@@ -295,7 +290,13 @@ export class OrderService {
           ],
         },
       ],
-      order: [[{ model: OrderStatusHistory, as: 'statusHistory' }, 'createdAt', 'ASC']],
+      order: [
+        [
+          { model: OrderStatusHistory, as: 'statusHistory' },
+          'createdAt',
+          'ASC',
+        ],
+      ],
     });
     if (!order) {
       throw new NotFoundException('Order not found');

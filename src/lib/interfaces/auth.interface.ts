@@ -7,6 +7,7 @@ export interface IJwtPayload {
 
 export interface IAuthUser {
   id: string;
+  name: string;
   deviceId: string;
   role: Role;
 }

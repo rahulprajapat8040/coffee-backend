@@ -30,7 +30,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 
   async validate(payload: IJwtPayload): Promise<IAuthUser> {
     const user = await this.user.findByPk(payload.userId, {
-      attributes: ['id', 'role'],
+      attributes: ['id', 'role', 'name'],
     });
 
     if (!user) {
@@ -43,6 +43,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       id: user.id,
       deviceId: payload.deviceId,
       role: user.role,
+      name: user.name,
     };
   }
 }
